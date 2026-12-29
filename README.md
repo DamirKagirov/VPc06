@@ -1,14 +1,17 @@
 # VPc06 — работа с PostgreSQL из Python
 
-Небольшой проект с двумя способами чтения таблицы `users`:
+Небольшой проект-пример работы с PostgreSQL:
 
-- `db.py` — драйвер `Database` (контекстный менеджер) с CRUD-методами на `psycopg` v3. Подробности — в [DRIVER.md](DRIVER.md).
-- `main.py` — пример на `psycopg2`: подключается к БД, выполняет `SELECT * FROM users` и печатает строки.
+- `postgres_driver.py` — драйвер `PostgresDriver` (контекстный менеджер) с методами `create_tables`, `add_user`, `add_order`, `get_user_totals`, `delete_user`. Подробности — в [DRIVER.md](DRIVER.md).
+- `main.py` — пример использования драйвера: меню с полной информацией о клиентах и заказах, сводкой по суммам и удалением пользователя вместе с заказами.
+- `seed.py` — заполнение БД: 5 пользователей и 4 заказа (на `psycopg2`).
+- `add_orders.py` — добавление случайного количества заказов существующим пользователям (на `psycopg2`).
+- `SQL_scripts/sql-script.01.sql` — SQL-схема таблиц `users` и `orders`.
 
 ## Требования
 
 - Python 3.10+ (проверено на 3.15);
-- PostgreSQL с таблицей `public.users (id integer PRIMARY KEY, name text, age real)`;
+- PostgreSQL с таблицами `public.users` и `public.orders` (создаются методом `create_tables()` или скриптом из `SQL_scripts/`);
 - зависимости: `psycopg[binary]`, `psycopg2-binary`, `python-dotenv`.
 
 ## Настройка окружения
@@ -51,9 +54,7 @@ PGPASSWORD=your_password
 
 `.env` добавлен в `.gitignore` и в репозиторий не попадает.
 
-## Запуск
-
-Чтение таблицы `users` через `psycopg2` (Windows PowerShell):
+## Запуск примера с драйвером
 
 ```powershell
 .\.venv\Scripts\python.exe main.py
@@ -65,37 +66,36 @@ Linux/macOS:
 .venv/bin/python main.py
 ```
 
-Ожидаемый вывод — строки таблицы, по одной на строку:
+`main.py` подключается через `PostgresDriver`, создаёт таблицы (если их нет) и открывает меню:
 
 ```
-(6, 'Виктор', 20)
-(7, 'Анна', 25)
-(8, 'Борис', 30)
-(9, 'Елена', 35)
+Меню:
+  1 - Полная информация о клиентах и заказах
+  2 - Сводная информация (сумма заказов по каждому клиенту)
+  3 - Удалить пользователя вместе с заказами
+  0 - Выход
 ```
 
-При ошибке БД скрипт печатает сообщение в `stderr` и завершается с кодом `1`.
+- Пункт 1 выводит таблицу `users` и заказы по каждому клиенту (сортировка: клиент, номер заказа).
+- Пункт 2 выводит сумму заказов по каждому клиенту в формате `Имя — 1250.00` (по убыванию).
+- Пункт 3 показывает список пользователей, запрашивает `id` и удаляет пользователя вместе с его заказами.
+- Пункт 0 (также `q`, `exit`, `выход`) завершает работу.
 
-## Использование драйвера `db.py`
+При ошибке подключения или БД скрипт печатает сообщение в `stderr` и завершается с кодом `1`.
 
-```python
-from db import Database
-
-with Database(".env") as db:
-    for row in db.read_all():
-        print(row)
-```
-
-Запуск примера выше из файла `example.py`:
+## Дополнительные скрипты
 
 ```powershell
-.\.venv\Scripts\python.exe example.py
+.\.venv\Scripts\python.exe seed.py           # 5 пользователей и 4 заказа
+.\.venv\Scripts\python.exe add_orders.py     # до 3 случайных заказов каждому клиенту
+.\.venv\Scripts\python.exe add_orders.py 5   # до 5 случайных заказов каждому клиенту
 ```
 
-Перед запуском убедитесь, что у роли в `PGUSER` есть права на таблицу:
+Перед запуском убедитесь, что у роли в `PGUSER` есть права на таблицы:
 
 ```sql
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.users TO user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.users, public.orders TO user;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO user;
 ```
 
 Полное описание API драйвера — в [DRIVER.md](DRIVER.md).

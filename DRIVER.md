@@ -1,18 +1,27 @@
-# Драйвер PostgreSQL (`db.py`)
+# Драйвер PostgreSQL (`postgres_driver.py`)
 
-`Database` — контекстный менеджер подключения к PostgreSQL 17 и CRUD для таблицы `public.users`.
+`PostgresDriver` — контекстный менеджер подключения к PostgreSQL и CRUD для таблиц `users` и `orders` (на `psycopg` v3).
 
-Схема таблицы:
+## Схема
+
+`users`:
 
 | Колонка | Тип | Примечание |
 | --- | --- | --- |
-| `id` | `integer` | первичный ключ, значения по умолчанию нет |
-| `name` | `text` | |
-| `age` | `real` | |
+| `id` | `SERIAL` | первичный ключ |
+| `name` | `TEXT NOT NULL` | имя |
+| `age` | `INT` | `CHECK (age >= 0)`, может быть `NULL` |
+
+`orders`:
+
+| Колонка | Тип | Примечание |
+| --- | --- | --- |
+| `id` | `SERIAL` | первичный ключ |
+| `user_id` | `INT NOT NULL` | `REFERENCES users(id) ON DELETE CASCADE` |
+| `amount` | `NUMERIC(10,2) NOT NULL` | сумма заказа |
+| `created_at` | `TIMESTAMP` | по умолчанию `NOW()` |
 
 ## Зависимости
-
-В окружении проекта должны быть установлены:
 
 - `psycopg[binary]`
 - `python-dotenv`
@@ -23,60 +32,51 @@
 
 ## Подключение
 
-Драйвер берёт реквизиты только из файла `.env` рядом с `db.py`. В `main.py` этот файл передаётся явно: `Database(".env")`. Значения из файла перекрывают уже заданные переменные окружения. Если файла нет или какая-то переменная пустая, подключение не открывается.
+По умолчанию драйвер читает `.env` рядом с `postgres_driver.py`, значения из файла перекрывают переменные окружения. Другой файл можно передать явно: `PostgresDriver(env_file="path/to/.env")`. Если файла нет или переменная пустая, выбрасываются `FileNotFoundError` / `RuntimeError`.
 
 ```env
 PGHOST=localhost
 PGPORT=5432
-PGDATABASE=test
-PGUSER=user
+PGDATABASE=postgres
+PGUSER=postgres
 PGPASSWORD=your_password
 ```
 
-Роли нужны права на таблицу:
-
-```sql
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.users TO user;
-```
-
-## Подключение во внешнем проекте
-
-1. Скопируйте `db.py` в каталог внешнего проекта (или добавьте каталог с `db.py` в `PYTHONPATH`).
-2. Установите зависимости из раздела выше.
-3. Задайте переменные `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`.
-
-Другой файл можно передать явно: `Database(env_file="path/to/.env")`.
-
 ## Как пользоваться
 
-Все методы вызываются только внутри `with`. Вход в блок открывает соединение, нормальный выход делает `commit` и закрывает его, исключение — `rollback` и закрытие. Несколько вызовов внутри одного `with` входят в одну транзакцию.
+Методы вызываются внутри `with`: вход открывает соединение, нормальный выход делает `commit` и закрывает соединение, исключение — `rollback` и закрытие. Вызов метода вне `with` поднимает `RuntimeError`.
 
 ```python
-from db import Database
+from decimal import Decimal
+from postgres_driver import PostgresDriver
 
-with Database() as db:
-    db.create(1, "Анна", 30.0)
-    row = db.read(1)
-    db.update(1, age=31.0)
-    db.delete(1)
+with PostgresDriver(".env") as db:
+    db.create_tables()
+
+    user_id = db.add_user("Иван", 30)
+    db.add_order(user_id, Decimal("1250.00"))
+    db.add_order(user_id, "450.50")
+
+    for name, total in db.get_user_totals():
+        print(f"{name} — {total:.2f}")
+
+    db.delete_user(user_id)
 ```
-
-Вызов метода вне `with` поднимает `RuntimeError`.
 
 ## Методы
 
 | Метод | Что делает | Результат |
 | --- | --- | --- |
-| `create(user_id, name, age)` | вставляет строку | словарь `{id, name, age}` |
-| `read(user_id)` | читает строку по `id` | словарь или `None` |
-| `read_all()` | читает все строки по возрастанию `id` | список словарей |
-| `update(user_id, *, name=None, age=None)` | меняет переданные поля | словарь или `None`, если `id` нет |
-| `delete(user_id)` | удаляет строку | `True`, если строка была удалена |
+| `create_tables()` | создаёт таблицы `users` и `orders`, если их нет | `None` |
+| `add_user(name, age=None)` | добавляет пользователя | `id` нового пользователя |
+| `add_order(user_id, amount)` | добавляет заказ пользователю | `id` нового заказа |
+| `get_user_totals()` | сумма заказов по каждому пользователю (`LEFT JOIN`, все пользователи, сортировка по сумме по убыванию) | список пар `(имя, сумма)` |
+| `get_users()` | все пользователи по возрастанию `id` | список кортежей `(id, name, age)` |
+| `get_orders_by_client()` | заказы по клиентам (`LEFT JOIN`, сортировка: клиент, номер заказа) | список кортежей `(user_id, name, order_id, amount, created_at)` |
+| `delete_user(user_id)` | удаляет заказы пользователя, затем самого пользователя в одной транзакции | `True`, если пользователь был удалён, иначе `False` |
 
-В `update` нужно передать хотя бы одно поле. Иначе будет `ValueError`.
-
-Значения передаются параметрами запроса. Имена колонок в `UPDATE` драйвер подставляет сам, из аргументов вызывающего кода в SQL они не попадают.
+Все значения передаются параметрами запроса (`%s`). `amount` в `add_order` принимает `Decimal`, `int`, `float` или строку и приводится к `Decimal`; для денежных сумм лучше передавать `Decimal` или строку.
 
 ## Ошибки
 
-Ошибки сервера приходят как `psycopg.Error` (нет прав, нет соединения, дубликат `id`). Их обрабатывает вызывающий код. Пример обработки есть в `main.py`.
+Ошибки сервера приходят как `psycopg.Error` (нет прав, нет соединения, нарушение внешнего ключа и т. п.). Их обрабатывает вызывающий код — пример есть в `main.py`.
