@@ -55,7 +55,7 @@ def print_summary(db: PostgresDriver) -> None:
 def delete_user_interactive(db: PostgresDriver) -> None:
     """Спрашивает id пользователя и удаляет его вместе с заказами."""
     users = db.get_users()
-    print("\nСуществующие пользователи:")
+    print("\nАктивные пользователи:")
     if not users:
         print("  (нет пользователей)")
         return
@@ -104,6 +104,9 @@ def main() -> int:
                     delete_user_interactive(db)
                 else:
                     print("Неверный пункт меню. Введите 0, 1, 2 или 3.")
+    except KeyboardInterrupt:
+        print("\nВыход из программы.")
+        return 130
     except (psycopg.Error, OSError, RuntimeError) as exc:
         print(f"Ошибка: {exc}", file=sys.stderr)
         return 1
