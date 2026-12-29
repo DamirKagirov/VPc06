@@ -60,7 +60,7 @@ def delete_user_interactive(db: PostgresDriver) -> None:
         print("  (нет пользователей)")
         return
     for user_id, name, age in users:
-        print(f"  id={user_id}: {name}, возраст {age if age is not None else '—'}")
+        print(f"  {user_id}: {name}, возраст {age if age is not None else '—'}")
 
     try:
         raw = input("Введите id пользователя для удаления (Enter — отмена): ").strip()
@@ -77,9 +77,9 @@ def delete_user_interactive(db: PostgresDriver) -> None:
         return
 
     if db.delete_user(user_id):
-        print(f"Пользователь id={user_id} удалён вместе с заказами.")
+        print(f"Пользователь {user_id} удалён вместе с заказами.")
     else:
-        print(f"Пользователь id={user_id} не найден.")
+        print(f"Пользователь {user_id} не найден.")
 
 
 def main() -> int:
