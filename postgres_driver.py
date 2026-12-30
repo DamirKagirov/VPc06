@@ -172,12 +172,11 @@ class PostgresDriver:
             return list(cur.fetchall())
 
     def delete_user(self, user_id: int) -> bool:
-        """Удаляет пользователя вместе с его заказами одной транзакцией.
+        """Удаляет пользователя; его заказы удаляются каскадно (ON DELETE CASCADE).
 
         Возвращает True, если пользователь был найден и удалён, иначе False.
         """
         with self.connection.transaction():
             with self.connection.cursor() as cur:
-                cur.execute("DELETE FROM orders WHERE user_id = %s", (user_id,))
                 cur.execute("DELETE FROM users WHERE id = %s", (user_id,))
                 return cur.rowcount > 0

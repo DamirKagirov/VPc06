@@ -27,7 +27,7 @@
 - `python-dotenv`
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r .\.venv\requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 ## Подключение
@@ -73,7 +73,7 @@ with PostgresDriver(".env") as db:
 | `get_user_totals()` | сумма заказов по каждому пользователю (`LEFT JOIN`, все пользователи, сортировка по сумме по убыванию) | список пар `(имя, сумма)` |
 | `get_users()` | все пользователи по возрастанию `id` | список кортежей `(id, name, age)` |
 | `get_orders_by_client()` | заказы по клиентам (`LEFT JOIN`, сортировка: клиент, номер заказа) | список кортежей `(user_id, name, order_id, amount, created_at)` |
-| `delete_user(user_id)` | удаляет заказы пользователя, затем самого пользователя в одной транзакции | `True`, если пользователь был удалён, иначе `False` |
+| `delete_user(user_id)` | удаляет пользователя; его заказы удаляются каскадно (`ON DELETE CASCADE`) | `True`, если пользователь был удалён, иначе `False` |
 
 Все значения передаются параметрами запроса (`%s`). `amount` в `add_order` принимает `Decimal`, `int`, `float` или строку и приводится к `Decimal`; для денежных сумм лучше передавать `Decimal` или строку.
 

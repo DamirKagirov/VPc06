@@ -20,20 +20,14 @@ Windows (PowerShell), из корня проекта:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r .\.venv\requirements.txt
-```
-
-Если файла `.venv\requirements.txt` нет, установите зависимости напрямую:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install "psycopg[binary]>=3.2.0,<4" "psycopg2-binary>=2.9.10,<3" "python-dotenv>=1.0.0,<2"
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 Linux/macOS:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r .venv/requirements.txt
+.venv/bin/python -m pip install -r requirements.txt
 ```
 
 ## Файл `.env`
